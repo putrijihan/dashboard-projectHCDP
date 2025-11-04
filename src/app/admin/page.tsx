@@ -1,12 +1,40 @@
-import React from 'react'
-import SectionDemografiPeserta from './sections/SectionDemografiPeserta'
-import SectionHasilPemetaan from './sections/SectionHasilPemetaan'
+"use client";
 
-export default function Page () {
+import React, { useState } from "react";
+import Sidebar from "../komponen/Sidebar";
+import ExcelReader from "@/app/dataexcel/ExcelReader";
+import SectionDemografiPeserta from "./sections/SectionDemografiPeserta";
+import SectionHasilPemetaan from "./sections/SectionHasilPemetaan";
+
+export default function Page() {
+  // 🔹 State untuk menampung hasil upload Excel
+  const [excelData, setExcelData] = useState<any[]>([]);
+
   return (
-    <main>
-      <SectionDemografiPeserta />
-      <SectionHasilPemetaan />
+    <main style={{ display: "flex", minHeight: "100vh" }}>
+      {/* Sidebar tetap di sisi kiri */}
+      <Sidebar />
+
+      {/* Konten utama */}
+      <div style={{ flex: 1, padding: "20px" }}>
+        <h1 className="text-2xl font-bold mb-4 text-gray-800">📊 Dashboard Data Excel</h1>
+
+        {/* Komponen upload file Excel */}
+        <ExcelReader onDataLoaded={setExcelData} />
+
+        {/* Jika sudah ada data Excel */}
+        {excelData.length > 0 ? (
+          <div className="space-y-12 mt-6">
+            {/* Dashboard Demografi */}
+            <SectionDemografiPeserta excelData={excelData} />
+
+            {/* Dashboard Pemetaan */}
+            <SectionHasilPemetaan excelData={excelData} />
+          </div>
+        ) : (
+          <p className="text-gray-500 mt-8">Silakan upload file Excel terlebih dahulu untuk menampilkan dashboard.</p>
+        )}
+      </div>
     </main>
-  )
+  );
 }

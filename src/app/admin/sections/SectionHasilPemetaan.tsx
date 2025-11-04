@@ -13,36 +13,35 @@ import {
   LabelList,
 } from "recharts";
 
-/* ======================= PALET WARNA ======================= */
+/* 🎨 WARNA */
 const TONES = [
   "#600DB5", "#9f45bdff", "#b6b0baff",
   "#1a0827ff", "#C885E9", "#2a0a34ff", "#F0C6FB",
 ];
 
-/* ==================== DATA CONTOH ==================== */
-const records = [
-  { jenisInstansi: "Pusat", namaInstansi: "BKN", jenisJabatan: "Analis SDMA", usia: 28, gender: "Pria", kategoriNilai: "Optimal", pendidikan: "D3", rekomendasi: "Pelatihan Leadership" },
-  { jenisInstansi: "Pusat", namaInstansi: "BPS", jenisJabatan: "Pranata SDMA", usia: 35, gender: "Wanita", kategoriNilai: "Cukup Optimal", pendidikan: "S1", rekomendasi: "Coaching Teknis" },
-  { jenisInstansi: "Pusat", namaInstansi: "KEMENKEU", jenisJabatan: "Asesor SDMA", usia: 44, gender: "Pria", kategoriNilai: "Kurang Optimal", pendidikan: "S2", rekomendasi: "Mentoring Senior" },
-  { jenisInstansi: "Daerah", namaInstansi: "Pemkot Bogor", jenisJabatan: "Auditor ASN", usia: 31, gender: "Wanita", kategoriNilai: "Optimal", pendidikan: "S1", rekomendasi: "Rotasi Penugasan" },
-  { jenisInstansi: "Daerah", namaInstansi: "Pemkot DKI", jenisJabatan: "Pranata SDMA", usia: 39, gender: "Pria", kategoriNilai: "Optimal", pendidikan: "S2", rekomendasi: "Pelatihan Leadership" },
-  { jenisInstansi: "Daerah", namaInstansi: "Pemkot Tangsel", jenisJabatan: "Auditor ASN", usia: 51, gender: "Wanita", kategoriNilai: "Cukup Optimal", pendidikan: "S1", rekomendasi: "Coaching Teknis" },
-];
-
-/* ======================= KONFIGURASI ======================= */
+/* 🔧 KONFIG */
 const KATEGORI = ["Optimal", "Cukup Optimal", "Kurang Optimal"];
 const JABATAN = ["Analis SDMA", "Pranata SDMA", "Asesor SDMA", "Auditor ASN"];
 const USIA_BUCKETS = ["<=30", "31-40", "41-50", ">50"];
 const PENDIDIKAN = ["D3", "D4 / S1", "S2", "S3"];
 
-// Menggunakan 'as const' untuk objek literal agar tipe lebih ketat
-const warnaKategori = { Optimal: TONES[0], "Cukup Optimal": TONES[1], "Kurang Optimal": TONES[2] } as const;
-const warnaGender = { Pria: TONES[5], Wanita: TONES[6] } as const;
-const warnaInstansi = { Pusat: TONES[0], Daerah: TONES[4] } as const;
+const warnaKategori: Record<string, string> = {
+  Optimal: TONES[0],
+  "Cukup Optimal": TONES[1],
+  "Kurang Optimal": TONES[2],
+};
 
-/* ======================= UTIL ======================= */
+const warnaGender: Record<string, string> = {
+  Pria: TONES[5],
+  Wanita: TONES[6],
+};
 
-// Fungsi untuk membagi usia ke dalam kategori
+const warnaInstansi: Record<string, string> = {
+  Pusat: TONES[0],
+  Daerah: TONES[4],
+};
+
+/* 🧠 UTIL */
 function toUsiaBucket(usia: number): string {
   if (usia <= 30) return "<=30";
   if (usia <= 40) return "31-40";
@@ -50,13 +49,11 @@ function toUsiaBucket(usia: number): string {
   return ">50";
 }
 
-// Fungsi uniq untuk mendapatkan elemen unik dalam array
 function uniq<T>(arr: T[]): T[] {
   return Array.from(new Set(arr));
 }
 
-// Fungsi applyFilters yang akan memfilter data berdasarkan jenisInstansi dan namaInstansi
-function applyFilters(data: typeof records, jenisInstansi: string, namaInstansi: string) {
+function applyFilters(data: any[], jenisInstansi: string, namaInstansi: string) {
   return data.filter((r) => {
     const okJenis = jenisInstansi === "All" || r.jenisInstansi === jenisInstansi;
     const okNama = namaInstansi === "All" || r.namaInstansi === namaInstansi;
@@ -64,20 +61,22 @@ function applyFilters(data: typeof records, jenisInstansi: string, namaInstansi:
   });
 }
 
-// Fungsi countBy untuk menghitung berdasarkan kriteria
-function countBy<T>(rows: T[], keyFn: (r: T) => string, groupKeys: string[]): { name: string, [key: string]: number }[] {
-  const base = groupKeys.reduce((acc, k) => ({ ...acc, [k]: 0 }), {});
+/* 🔁 countBy didefinisikan ulang biar gak error TS */
+function countBy(rows: any[], keyFn: (r: any) => string, groupKeys: string[]) {
+  const base: Record<string, number> = {};
+  for (const g of groupKeys) base[g] = 0;
+
   const map: Record<string, Record<string, number>> = {};
   for (const r of rows) {
-    const k = keyFn(r);
-    if (!map[k]) map[k] = { ...base };
-    const g = r.kategoriNilai || "-";
-    if (g in map[k]) map[k][g] += 1;
+    const key = keyFn(r);
+    if (!map[key]) map[key] = { ...base };
+    const kategori = r.kategoriNilai || "-";
+    if (map[key][kategori] !== undefined) map[key][kategori]++;
   }
-  return Object.entries(map).map(([name, obj]) => ({ name, ...obj }));
+  return Object.entries(map).map(([name, vals]) => ({ name, ...vals }));
 }
 
-/* ======================= WRAPPER KARTU ======================= */
+/* 🧩 WRAPPER */
 const ChartCard = ({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) => (
   <div className="rounded-2xl shadow-lg overflow-hidden border border-gray-100 bg-white">
     <div className="bg-gradient-to-r from-[#600DB5] to-[#3B82F6] text-white p-4">
@@ -88,31 +87,59 @@ const ChartCard = ({ title, subtitle, children }: { title: string; subtitle?: st
   </div>
 );
 
-/* ======================= KOMPONEN ======================= */
-export default function DashboardHasilPemetaan() {
+/* 🧭 MAIN COMPONENT */
+export default function SectionHasilPemetaan({ excelData }: { excelData: any[] }) {
+  const records =
+    excelData && excelData.length > 0
+      ? excelData.map((row) => ({
+          jenisInstansi: row["Jenis Instansi"] || row["Instansi"] || "-",
+          namaInstansi: row["Nama Instansi"] || "-",
+          jenisJabatan: row["Jenis Jabatan"] || row["Jabatan"] || "-",
+          usia: Number(row["Usia"] || 0),
+          gender: row["Gender"] || row["GENDER"] || "-",
+          kategoriNilai: row["Kategori Nilai"] || row["Status"] || "-",
+          pendidikan: row["Pendidikan"] || "-",
+          rekomendasi: row["Rekomendasi"] || row["REKOMENDASI GAP"] || "-",
+        }))
+      : [];
+
   const [jenisInstansi, setJenisInstansi] = useState("All");
   const [namaInstansi, setNamaInstansi] = useState("All");
 
   const namaInstansiOptions = useMemo(() => {
     const scoped = jenisInstansi === "All" ? records : records.filter((r) => r.jenisInstansi === jenisInstansi);
     return ["All", ...uniq(scoped.map((r) => r.namaInstansi))];
-  }, [jenisInstansi]);
+  }, [jenisInstansi, records]);
 
-  const dataFiltered = useMemo(() => applyFilters(records, jenisInstansi, namaInstansi), [jenisInstansi, namaInstansi]);
+  const dataFiltered = useMemo(
+    () => applyFilters(records, jenisInstansi, namaInstansi),
+    [jenisInstansi, namaInstansi, records]
+  );
 
-  const dataByJabatan = useMemo(() => countBy(dataFiltered, (r) => r.jenisJabatan, KATEGORI)
-    .sort((a, b) => JABATAN.indexOf(a.name) - JABATAN.indexOf(b.name)), [dataFiltered]);
+  const dataByJabatan = useMemo(
+    () =>
+      countBy(dataFiltered, (r) => r.jenisJabatan, KATEGORI).sort(
+        (a, b) => JABATAN.indexOf(a.name) - JABATAN.indexOf(b.name)
+      ),
+    [dataFiltered]
+  );
 
-  const dataByUsia = useMemo(() => countBy(
-    dataFiltered.map((r) => ({ ...r, usiaBucket: toUsiaBucket(r.usia) })),
-    (r) => r.usiaBucket, KATEGORI
-  ).sort((a, b) => USIA_BUCKETS.indexOf(a.name) - USIA_BUCKETS.indexOf(b.name)), [dataFiltered]);
+  const dataByUsia = useMemo(
+    () =>
+      countBy(
+        dataFiltered.map((r) => ({ ...r, usiaBucket: toUsiaBucket(r.usia) })),
+        (r) => r.usiaBucket,
+        KATEGORI
+      ).sort((a, b) => USIA_BUCKETS.indexOf(a.name) - USIA_BUCKETS.indexOf(b.name)),
+    [dataFiltered]
+  );
 
   const dataGenderGrouped = useMemo(() => {
     const base: Record<string, { name: string; Pria: number; Wanita: number }> = {};
     for (const r of dataFiltered) {
       if (!base[r.kategoriNilai]) base[r.kategoriNilai] = { name: r.kategoriNilai, Pria: 0, Wanita: 0 };
-      base[r.kategoriNilai][r.gender as "Pria" | "Wanita"] += 1;
+      if (r.gender === "Pria") base[r.kategoriNilai].Pria++;
+      else if (r.gender === "Wanita") base[r.kategoriNilai].Wanita++;
     }
     return KATEGORI.map((k) => base[k] || { name: k, Pria: 0, Wanita: 0 });
   }, [dataFiltered]);
@@ -135,22 +162,19 @@ export default function DashboardHasilPemetaan() {
     const rekomList = uniq(dataFiltered.map((r) => r.rekomendasi));
     const instansiList = uniq(dataFiltered.map((r) => r.jenisInstansi));
     const rows: any[] = rekomList.map((rk) => ({ name: rk }));
-    for (const row of rows) for (const inst of instansiList) row[inst] = 0;
+    for (const row of rows) for (const inst of instansiList) (row as any)[inst] = 0;
     for (const r of dataFiltered) {
       const row = rows.find((x) => x.name === r.rekomendasi);
-      if (row) row[r.jenisInstansi] += 1;
+      if (row) (row as any)[r.jenisInstansi] += 1;
     }
     return { rows, instansiList };
   }, [dataFiltered]);
 
   return (
     <div className="min-h-screen bg-gray-50 p-6 space-y-6">
-      {/* ===== Judul Dashboard ===== */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">Dashboard Pemetaan</h1>
-      </div>
+      <h1 className="text-2xl font-bold text-gray-800">Dashboard Pemetaan</h1>
 
-      {/* ===== Filterisasi ===== */}
+      {/* FILTER */}
       <div className="bg-white p-4 rounded-xl shadow border border-gray-200">
         <p className="text-sm text-gray-500 mb-4">Filterisasi untuk menyesuaikan grafik</p>
         <div className="flex flex-wrap gap-4">
@@ -189,114 +213,93 @@ export default function DashboardHasilPemetaan() {
         </div>
       </div>
 
-      {/* ===== Layout 2–2–1 ===== */}
+      {/* CHARTS */}
       <main className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 1. Jabatan */}
+        {/* 1️⃣ Jabatan */}
         <ChartCard title="Distribusi Nilai Kompetensi" subtitle="Berdasarkan Jabatan">
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dataByJabatan} barSize={70} margin={{ top: 20, right: 20, left: 20, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="2 2" stroke="#e5e7eb" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10}} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 18 }} />
-                {(KATEGORI as (keyof typeof warnaKategori)[]).map((k) => (
-                  <Bar
-                    key={k}
-                    dataKey={k}
-                    stackId="a"
-                    fill={warnaKategori[k]}
-                    radius={[2, 2, 0, 0]}
-                  >
-                    <LabelList dataKey={k} position="top" fontSize={18} />
-                  </Bar>
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={dataByJabatan}>
+              <CartesianGrid strokeDasharray="2 2" stroke="#e5e7eb" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              {KATEGORI.map((k) => (
+                <Bar key={k} dataKey={k} stackId="a" fill={warnaKategori[k]}>
+                  <LabelList dataKey={k} position="top" />
+                </Bar>
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
         </ChartCard>
 
-        {/* 2. Usia */}
+        {/* 2️⃣ Usia */}
         <ChartCard title="Distribusi Nilai Kompetensi" subtitle="Berdasarkan Usia">
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dataByUsia} barSize={70} margin={{ top: 20, right: 20, left: 20, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="2 2" stroke="#e5e7eb" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 18 }} />
-                {KATEGORI.map((k) => (
-                  <Bar key={k} dataKey={k} stackId="a" fill={warnaKategori[k]} radius={[2, 2, 0, 0]}>
-                    <LabelList dataKey={k} position="top" fontSize={18} />
-                  </Bar>
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={dataByUsia}>
+              <CartesianGrid strokeDasharray="2 2" stroke="#e5e7eb" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              {KATEGORI.map((k) => (
+                <Bar key={k} dataKey={k} stackId="a" fill={warnaKategori[k]} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
         </ChartCard>
 
-        {/* 3. Gender */}
+        {/* 3️⃣ Gender */}
         <ChartCard title="Distribusi Nilai Kompetensi" subtitle="Berdasarkan Gender">
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dataGenderGrouped} barSize={70} margin={{ top: 20, right: 20, left: 20, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 18 }} />
-                <Bar dataKey="Pria" fill={warnaGender.Pria} radius={[2, 2, 0, 0]}>
-                  <LabelList dataKey="Pria" position="top" fontSize={16} />
-                </Bar>
-                <Bar dataKey="Wanita" fill={warnaGender.Wanita} radius={[2, 2, 0, 0]}>
-                  <LabelList dataKey="Wanita" position="top" fontSize={16} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={dataGenderGrouped}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              <Bar dataKey="Pria" fill={warnaGender.Pria} />
+              <Bar dataKey="Wanita" fill={warnaGender.Wanita} />
+            </BarChart>
+          </ResponsiveContainer>
         </ChartCard>
 
-        {/* 4. Pendidikan */}
+        {/* 4️⃣ Pendidikan */}
         <ChartCard title="Distribusi Nilai Kompetensi" subtitle="Berdasarkan Pendidikan">
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dataByPendidikan} barSize={70} margin={{ top: 20, right: 20, left: 20, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 18 }} />
-                {KATEGORI.map((k) => (
-                  <Bar key={k} dataKey={k} fill={warnaKategori[k]} radius={[2, 2, 0, 0]}>
-                    <LabelList dataKey={k} position="top" fontSize={18} />
-                  </Bar>
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={dataByPendidikan}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <XAxis dataKey="name" />
+              <YAxis />
+              <Tooltip />
+              <Legend />
+              {KATEGORI.map((k) => (
+                <Bar key={k} dataKey={k} fill={warnaKategori[k]} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
         </ChartCard>
 
-        {/* 5. Rekomendasi */}
+        {/* 5️⃣ Rekomendasi */}
         <div className="lg:col-span-2">
           <ChartCard title="Rekomendasi Pengembangan" subtitle="Berdasarkan Instansi">
-            <div className="h-54">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dataRekomendasi.rows} layout="vertical" barSize={125}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis type="number" tick={{ fontSize: 10 }} />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} width={150} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 18 }} />
-                  {dataRekomendasi.instansiList.map((inst, i) => (
-                    <Bar key={inst} dataKey={inst} fill={warnaInstansi[inst] || TONES[(i + 1) % TONES.length]} radius={[0, 3, 3, 0]}>
-                      <LabelList dataKey={inst} position="right" fontSize={18} />
-                    </Bar>
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={dataRekomendasi.rows} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <XAxis type="number" />
+                <YAxis type="category" dataKey="name" width={150} />
+                <Tooltip />
+                <Legend />
+                {dataRekomendasi.instansiList.map((inst, i) => (
+                  <Bar
+                    key={inst}
+                    dataKey={inst}
+                    fill={warnaInstansi[inst] || TONES[i % TONES.length]}
+                    radius={[0, 3, 3, 0]}
+                  />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
           </ChartCard>
         </div>
       </main>

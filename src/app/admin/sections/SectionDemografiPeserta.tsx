@@ -15,16 +15,11 @@ import {
   Cell,
   CartesianGrid,
 } from "recharts";
+import ExcelReader from "@/app/dataexcel/ExcelReader";
+import { instansiKategoriData } from "./data/instansiKategori"; // ✅ pastikan huruf besar "K" sama persis dengan nama file
 
-/* ==================== DATA CONTOH ==================== */
+/* ==================== TIPE DATA ==================== */
 type Jenis = "Pusat" | "Daerah";
-type Nama =
-  | "BKN"
-  | "BPS"
-  | "KEMENKEU"
-  | "Pemkot Bogor"
-  | "Pemkot DKI"
-  | "Pemkot Tangsel";
 type Pendidikan = "D3" | "D4 / S1" | "S2" | "S3";
 type Gender = "Pria" | "Wanita";
 type Jabatan = "Analis SDMA" | "Pranata SDMA" | "Asesor SDMA" | "Auditor ASN";
@@ -39,7 +34,7 @@ type Jenjang =
 
 type RecordRow = {
   jenisInstansi: Jenis;
-  namaInstansi: Nama;
+  namaInstansi: string;
   gender: Gender;
   usia: number;
   pendidikan: Pendidikan;
@@ -47,14 +42,9 @@ type RecordRow = {
   jenjang: Jenjang;
 };
 
-const records: RecordRow[] = [
-  { jenisInstansi: "Pusat", namaInstansi: "BKN", gender: "Pria", usia: 29, pendidikan: "D4 / S1", jabatan: "Analis SDMA", jenjang: "muda" },
-  { jenisInstansi: "Pusat", namaInstansi: "BKN", gender: "Wanita", usia: 33, pendidikan: "S2", jabatan: "Pranata SDMA", jenjang: "mahir" },
-  { jenisInstansi: "Pusat", namaInstansi: "BPS", gender: "Pria", usia: 41, pendidikan: "S2", jabatan: "Asesor SDMA", jenjang: "madya" },
-  { jenisInstansi: "Pusat", namaInstansi: "BPS", gender: "Wanita", usia: 36, pendidikan: "D4 / S1", jabatan: "Auditor ASN", jenjang: "muda" },
-  { jenisInstansi: "Daerah", namaInstansi: "Pemkot Bogor", gender: "Pria", usia: 32, pendidikan: "D4 / S1", jabatan: "Pranata SDMA", jenjang: "penyelia" },
-  { jenisInstansi: "Daerah", namaInstansi: "Pemkot Tangsel", gender: "Wanita", usia: 35, pendidikan: "S2", jabatan: "Pranata SDMA", jenjang: "mahir" },
-];
+type ExcelRow = {
+  [key: string]: string | number;
+};
 
 /* ==================== WARNA ==================== */
 const TONES = [
@@ -68,9 +58,13 @@ const TONES = [
 ];
 
 /* ==================== MAP FILTER ==================== */
-const MAP_JENIS_TO_NAMA: Record<Jenis, Nama[]> = {
-  Pusat: ["BKN", "BPS", "KEMENKEU"],
-  Daerah: ["Pemkot Bogor", "Pemkot DKI", "Pemkot Tangsel"],
+const MAP_JENIS_TO_NAMA = {
+  Pusat: instansiKategoriData
+    .filter((i) => i.kategori === "Pusat")
+    .map((i) => i.instansi),
+  Daerah: instansiKategoriData
+    .filter((i) => i.kategori === "Daerah")
+    .map((i) => i.instansi),
 };
 
 /* ==================== UTIL ==================== */
@@ -130,20 +124,19 @@ const ChartCard = ({
   children: React.ReactNode;
 }) => (
   <div className="rounded-2xl shadow-lg overflow-hidden border border-gray-100 bg-white">
-    {/* Header gradien */}
     <div className="bg-gradient-to-r from-[#600DB5] to-[#3B82F6] text-white p-4">
       <h2 className="text-lg font-bold">{title}</h2>
       {subtitle && <p className="text-sm opacity-80">{subtitle}</p>}
     </div>
-    {/* Body isi chart */}
     <div className="p-4">{children}</div>
   </div>
 );
 
 const SoftGrid = () => <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />;
 
-/* ==================== MAIN ==================== */
-export default function SectionDemografiPeserta() {
+/* ==================== MAIN COMPONENT ==================== */
+export default function SectionDemografiPeserta({ excelData }: { excelData: any[] }) {
+  const [records, setRecords] = useState<RecordRow[]>([]);
   const [jenisInstansi, setJenisInstansi] = useState<string>("All");
   const [namaInstansi, setNamaInstansi] = useState<string>("All");
 
@@ -159,16 +152,16 @@ export default function SectionDemografiPeserta() {
     if (!namaOptions.includes(namaInstansi)) setNamaInstansi("All");
   }, [namaOptions, namaInstansi]);
 
-  // ✅ RESET FILTER
   const resetFilters = () => {
     setJenisInstansi("All");
     setNamaInstansi("All");
   };
 
-  const filtered = useMemo(
-    () => applyFilters(records, jenisInstansi, namaInstansi),
-    [jenisInstansi, namaInstansi]
-  );
+  const filtered = useMemo(() => {
+    if (!records || records.length === 0) return [];
+    return applyFilters(records, jenisInstansi, namaInstansi);
+  }, [records, jenisInstansi, namaInstansi]);
+
   const { byGender, byJenis, byPendidikan, byUsia, byJabatan, jenjangKeys } =
     useMemo(() => aggregate(filtered), [filtered]);
 
@@ -179,122 +172,138 @@ export default function SectionDemografiPeserta() {
       <header className="flex items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Dashboard Demografi</h1>
-          <p className="text-sm text-gray-500">Filter untuk menyesuaikan grafik</p>
+          <p className="text-sm text-gray-500">Upload Excel untuk menampilkan grafik</p>
         </div>
-
-        <button
-          onClick={resetFilters}
-          disabled={isDefault}
-          className={`text-sm px-3 py-2 rounded-lg border transition
-            ${isDefault ? "opacity-50 cursor-not-allowed" : "hover:bg-gray-50"}`}
-        >
-          Reset Filter
-        </button>
       </header>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3">
-        <div className="flex flex-col">
-          <label className="text-xs text-gray-600 mb-1">Jenis Instansi</label>
-          <select
-            value={jenisInstansi}
-            onChange={(e) => {
-              setJenisInstansi(e.target.value);
-              setNamaInstansi("All");
-            }}
-            className="border px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#600DB5]"
-          >
-            {jenisOptions.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-        </div>
+      {/* Upload Excel */}
+      <ExcelReader
+        onDataLoaded={(rows: ExcelRow[]) => {
+          const mapped = rows.map((r) => ({
+            jenisInstansi: (r["Jenis Instansi"] || "Pusat") as Jenis,
+            namaInstansi: String(r["Instansi"] || ""),
+            gender: (String(r["GENDER"]).toLowerCase() === "wanita" ? "Wanita" : "Pria") as Gender,
+            usia: parseInt(String(r["USIA"])) || 0,
+            pendidikan: (r["Pendidikan"] || "D4 / S1") as Pendidikan,
+            jabatan: (r["Kelompok Jabatan"] || "Pranata SDMA") as Jabatan,
+            jenjang: String(r["Jenjang Jabatan"]).toLowerCase() as Jenjang,
+          }));
+          setRecords(mapped);
+        }}
+      />
 
-        <div className="flex flex-col">
-          <label className="text-xs text-gray-600 mb-1">Nama Instansi</label>
-          <select
-            value={namaInstansi}
-            onChange={(e) => setNamaInstansi(e.target.value)}
-            className="border px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#600DB5]"
-          >
-            {namaOptions.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
-        </div>
+      {records.length === 0 && (
+        <p className="text-sm text-gray-500 mt-4">
+          📁 Silakan upload file Excel terlebih dahulu untuk menampilkan grafik.
+        </p>
+      )}
 
-        <button
-          onClick={resetFilters}
-          disabled={isDefault}
-          className={`self-end text-sm px-3 py-2 rounded-lg border transition
-            ${isDefault ? "opacity-50 cursor-not-allowed" : "hover:bg-gray-50"}`}
-        >
-          Reset
-        </button>
-      </div>
+      {/* Charts After Excel Upload */}
+      {records.length > 0 && (
+        <>
+          <div className="flex flex-wrap gap-3">
+            <div className="flex flex-col">
+              <label className="text-xs text-gray-600 mb-1">Jenis Instansi</label>
+              <select
+                value={jenisInstansi}
+                onChange={(e) => {
+                  setJenisInstansi(e.target.value);
+                  setNamaInstansi("All");
+                }}
+                className="border px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#600DB5]"
+              >
+                {jenisOptions.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <ChartCard title="Gender" subtitle="Berdasarkan Data">
-          <ResponsiveContainer width="100%" height={250}>
-            <PieChart>
-              <Pie data={byGender} dataKey="value" nameKey="name" outerRadius={80} label>
-                {byGender.map((_, i) => <Cell key={i} fill={TONES[i]} />)}
-              </Pie>
-              <Tooltip /><Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartCard>
+            <div className="flex flex-col">
+              <label className="text-xs text-gray-600 mb-1">Nama Instansi</label>
+              <select
+                value={namaInstansi}
+                onChange={(e) => setNamaInstansi(e.target.value)}
+                className="border px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-[#600DB5]"
+              >
+                {namaOptions.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            </div>
 
-        <ChartCard title="Jenis Instansi" subtitle="Pusat vs Daerah">
-          <ResponsiveContainer width="100%" height={250}>
-            <PieChart>
-              <Pie data={byJenis} dataKey="value" nameKey="name" innerRadius={40} outerRadius={80} label>
-                {byJenis.map((_, i) => <Cell key={i} fill={TONES[i + 2]} />)}
-              </Pie>
-              <Tooltip /><Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartCard>
+            <button
+              onClick={resetFilters}
+              disabled={isDefault}
+              className={`self-end text-sm px-3 py-2 rounded-lg border transition
+                ${isDefault ? "opacity-50 cursor-not-allowed" : "hover:bg-gray-50"}`}
+            >
+              Reset
+            </button>
+          </div>
 
-        <ChartCard title="Pendidikan" subtitle="Tingkat Pendidikan">
-          <ResponsiveContainer width="100%" height={250}>
-            <PieChart>
-              <Pie data={byPendidikan} dataKey="value" nameKey="name" outerRadius={80} label>
-                {byPendidikan.map((_, i) => <Cell key={i} fill={TONES[i + 4]} />)}
-              </Pie>
-              <Tooltip /><Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <ChartCard title="Gender" subtitle="Berdasarkan Data">
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie data={byGender} dataKey="value" nameKey="name" outerRadius={80} label>
+                    {byGender.map((_, i) => <Cell key={i} fill={TONES[i]} />)}
+                  </Pie>
+                  <Tooltip /><Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </ChartCard>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <ChartCard title="Distribusi Usia" subtitle="Kelompok Umur">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={byUsia}>
-              <SoftGrid />
-              <XAxis dataKey="range" /><YAxis /><Tooltip /><Legend />
-              <Bar dataKey="total" name="Jumlah" radius={[6, 6, 0, 0]}>
-                {byUsia.map((_, i) => <Cell key={i} fill={TONES[i % TONES.length]} />)}
-                <LabelList dataKey="total" position="top" />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
+            <ChartCard title="Jenis Instansi" subtitle="Pusat vs Daerah">
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie data={byJenis} dataKey="value" nameKey="name" innerRadius={40} outerRadius={80} label>
+                    {byJenis.map((_, i) => <Cell key={i} fill={TONES[i + 2]} />)}
+                  </Pie>
+                  <Tooltip /><Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </ChartCard>
 
-        <ChartCard title="Pegawai per Jenjang Jabatan" subtitle="Distribusi Jabatan">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={byJabatan}>
-              <SoftGrid />
-              <XAxis dataKey="jabatan" /><YAxis /><Tooltip /><Legend />
-              {jenjangKeys.map((k, i) => (
-                <Bar key={k} dataKey={k} name={k} fill={TONES[i % TONES.length]} radius={[6, 6, 0, 0]} />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-      </div>
+            <ChartCard title="Pendidikan" subtitle="Tingkat Pendidikan">
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie data={byPendidikan} dataKey="value" nameKey="name" outerRadius={80} label>
+                    {byPendidikan.map((_, i) => <Cell key={i} fill={TONES[i + 4]} />)}
+                  </Pie>
+                  <Tooltip /><Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <ChartCard title="Distribusi Usia" subtitle="Kelompok Umur">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={byUsia}>
+                  <SoftGrid />
+                  <XAxis dataKey="range" /><YAxis /><Tooltip /><Legend />
+                  <Bar dataKey="total" name="Jumlah" radius={[6, 6, 0, 0]}>
+                    {byUsia.map((_, i) => <Cell key={i} fill={TONES[i % TONES.length]} />)}
+                    <LabelList dataKey="total" position="top" />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+
+            <ChartCard title="Pegawai per Jenjang Jabatan" subtitle="Distribusi Jabatan">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={byJabatan}>
+                  <SoftGrid />
+                  <XAxis dataKey="jabatan" /><YAxis /><Tooltip /><Legend />
+                  {jenjangKeys.map((k, i) => (
+                    <Bar key={k} dataKey={k} name={k} fill={TONES[i % TONES.length]} radius={[6, 6, 0, 0]} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartCard>
+          </div>
+        </>
+      )}
     </div>
   );
 }
